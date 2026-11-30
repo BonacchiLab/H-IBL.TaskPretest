@@ -1256,7 +1256,7 @@
                 <Param name="startVal" val="0.0" valType="code" updates="None" plugin="None"/>
                 <Param name="startEstim" val="" valType="code" updates="None" plugin="None"/>
                 <Param name="startType" val="time (s)" valType="str" updates="None" plugin="None"/>
-                <Param name="stopVal" val="3" valType="code" updates="constant" plugin="None"/>
+                <Param name="stopVal" val="" valType="code" updates="constant" plugin="None"/>
                 <Param name="durationEstim" val="" valType="code" updates="None" plugin="None"/>
                 <Param name="stopType" val="duration (s)" valType="str" updates="None" plugin="None"/>
                 <Param name="color" val="white" valType="color" updates="constant" plugin="None"/>
