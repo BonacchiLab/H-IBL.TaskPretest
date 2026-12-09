@@ -81,63 +81,6 @@ def prepare_data(data):
     )
     return data.dropna(subset=["choice_binary"])
 
-# Main function to find the contrasts that better fit the psychometric.
-def plot_psychometric(data):
-    """Plot rightward-choice rate and the fitted psychometric curve."""
-    fig, ax = plt.subplots(figsize=(6, 5))
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-
-    main_color = "#7E1010"
-    x_smooth = np.linspace(-100, 100, 400)
-    data = data.loc[~data["contrast"].abs().round(8).isin({2.5, 8})] # abs()
-    stats = data.groupby("contrast")["choice_binary"].agg(["mean", "sem"]).reset_index()
-    stats[["mean", "sem"]] *= 100
-    x_data = stats["contrast"].values
-    y_data = stats["mean"].values
-    y_err = stats["sem"].values
-
-    try:
-        popt, _ = curve_fit(
-            psychometric_function, x_data, y_data, p0=[0, 0.1], maxfev=5000
-        )
-        ax.plot(
-            x_smooth,
-            psychometric_function(x_smooth, *popt),
-            color=main_color,
-            lw=2.5,
-            label="Psychometric fit",
-        )
-        print("\nFit completed successfully:")
-        print(f" -> Bias (target point of indifference): {popt[0]:.2f}%")
-        print(f" -> Slope (subject sensitivity): {popt[1]:.4f}")
-        print(f" -> Mean reaction time: {data['keySide.rt'].mean() * 1000:.2f} ms")
-    except Exception as error:
-        print(f"\nCould not fit the logistic curve: {error}")
-
-    ax.errorbar(
-        x_data,
-        y_data,
-        yerr=y_err,
-        fmt="o",
-        color=main_color,
-        mec="w",
-        mew=0.5,
-        ms=7,
-        label="Subject data",
-    )
-    ax.set_xlabel(r"$\Delta$ Contrast (%)", fontsize=11)
-    ax.set_ylabel("Rightward choices (%)", fontsize=11)
-    ax.set_ylim(-5, 105)
-    ax.set_xlim(-105, 105)
-    x_ticks = [-100, -4, -2, -1, 0, 1, 2, 4, 100]
-    ax.set_xticks(x_ticks)
-    ax.set_xticklabels([str(tick) for tick in x_ticks], rotation=45)
-    ax.legend(frameon=False, loc="upper left")
-    ax.set_title("Psychometric function")
-    fig.tight_layout()
-
-
 # Main function to find the contrasts that better fit the psychometric. 
 # HAS ALL CONTRASTS
 def plot_psychometric_all_contrasts(data):
@@ -178,6 +121,9 @@ def plot_psychometric_all_contrasts(data):
         yerr=y_err,
         fmt="o",
         color=main_color,
+        ecolor=main_color,
+        elinewidth=1.2,
+        capsize=3,
         mec="w",
         mew=0.5,
         ms=7,
@@ -187,7 +133,7 @@ def plot_psychometric_all_contrasts(data):
     ax.set_ylabel("Rightward choices (%)", fontsize=11)
     ax.set_ylim(-5, 105)
     ax.set_xlim(-105, 105)
-    x_ticks = [-100,- 8, -4, -2.5, -2, -1, 0, 1, 2, 2.5, 4, 8, 100]
+    x_ticks = [-100,- 16, - 8, -4, -2, -1, -0.5, 0, 0.5, 1, 2, 4, 8, 16, 100]
     ax.set_xticks(x_ticks)
     ax.set_xticklabels([str(tick) for tick in x_ticks], rotation=45)
     ax.legend(frameon=False, loc="upper left")
@@ -217,7 +163,7 @@ def plot_performance_between_blocks(data):
     ax.plot(block_stats.index, block_stats.values, marker="o", color="#7E1010")
     ax.set_xlabel("Block")
     ax.set_ylabel("Reaction time (ms)")
-    ax.set_ylim(bottom=0)
+    ax.set_ylim(bottom=0, top=1000)
     ax.set_title("Reaction time between blocks")
     ax.grid(axis="y", alpha=0.25)
     fig.tight_layout()
@@ -229,7 +175,6 @@ def main():
     csv_paths = get_csv_paths(data_dir)
     data = prepare_data(load_data(csv_paths))
 
-    plot_psychometric(data)
     plot_psychometric_all_contrasts(data)
     plot_performance_between_blocks(data)
     plt.show()
@@ -238,15 +183,7 @@ def main():
     print(f"Processing time: {end_time - start_time:.4f} seconds")
 
 
-def descStats():
-    mistakes_all = data["choice_binary"].apply(lambda x: 1 if x == 0 else 0).sum()
-    total_trials = len(data)
-    mistakes_per_session = data.groupby("Pretest1Block.thisN")["choice_binary"].apply(lambda x: (x == 0).sum())
-    print("Mistakes per session:")
-    print(mistakes_per_session)
-    print(f"Total mistakes: {mistakes_all} out of {total_trials} trials ({(mistakes_all / total_trials) * 100:.2f}%)")
 
-    
 
 
 if __name__ == "__main__":
