@@ -3,6 +3,9 @@
 3. Check audio settings (psychtoolbox for ispa lab)
 4. Check camera component (enable if session recording is intended)
 5. Check cable position and ensure the participant wont be able to naturally touch the cables.
+6. Load qualtrics and psychopy and write participant id
+7. Participant does qualtrics
+8. When qualtrics is finished, prepare psychopy and make sure participant is seated 50cm from the screen and does not have questions. (Remind them to not look away from the centre)
 
 
 Do not save in excel, csv(summary), hdf5 file
