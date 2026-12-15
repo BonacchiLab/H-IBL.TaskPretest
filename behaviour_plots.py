@@ -82,7 +82,6 @@ def prepare_data(data):
     return data.dropna(subset=["choice_binary"])
 
 # Main function to find the contrasts that better fit the psychometric. 
-# HAS ALL CONTRASTS
 def plot_psychometric_all_contrasts(data):
     """Plot rightward-choice rate and the fitted psychometric curve."""
     fig, ax = plt.subplots(figsize=(6, 5))
@@ -167,6 +166,11 @@ def plot_performance_between_blocks(data):
     ax.set_title("Reaction time between blocks")
     ax.grid(axis="y", alpha=0.25)
     fig.tight_layout()
+
+# Function for grouping sessions by the 2 numbers after "c"
+#def group_sessions(data):
+
+
 
 
 def main():
