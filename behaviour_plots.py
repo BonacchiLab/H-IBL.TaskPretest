@@ -101,6 +101,7 @@ def plot_psychometric_all_contrasts(data):
     x_data = stats["contrast"].values
     y_data = stats["mean"].values
     y_err = stats["sem"].values
+    
 
     try:
         popt, _ = curve_fit(
