@@ -5,7 +5,6 @@ seen in the original IBL task.'''
 
 import os
 import time
-
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -87,7 +86,7 @@ def plot_psychometric_all_contrasts(data):
     """Plot rightward-choice rate and the fitted psychometric curve."""
     fig = plt.figure(figsize=(6, 5))
     bax = brokenaxes(
-        xlims=((-100, -99), (-9, 9), (99, 100)),
+        xlims=((-100, -99), (-3, 3), (99, 100)),
         wspace=0.01,
         fig=fig,
     )
@@ -95,7 +94,7 @@ def plot_psychometric_all_contrasts(data):
         axis.spines["top"].set_visible(False)
         axis.spines["right"].set_visible(False)
 
-    main_color = "#7E1010"
+    main_color = "#0F138D"
     x_smooth = np.linspace(-100, 100, 400)
     stats = data.groupby("contrast")["choice_binary"].agg(["mean", "sem"]).reset_index()
     stats[["mean", "sem"]] *= 100
@@ -135,11 +134,11 @@ def plot_psychometric_all_contrasts(data):
         ms=7,
         label="Subject data",
     )
-    bax.set_xlabel(r"$\Delta$ Contrast (%)", fontsize=11, labelpad=19)
+    bax.set_xlabel(r"$\Delta$ Contrast (%)", fontsize=11, labelpad=27)
     bax.set_ylabel("Rightward choices (%)", fontsize=11)
     bax.set_ylim(-5, 105)
     x_ticks = [-100,- 16, - 8, -4, -2, -1, -0.5, -0.25, 0, 0.25, 0.5, 1, 2, 4, 8, 16, 100]
-    for axis, (lower, upper) in zip(bax.axs, ((-100, -99), (-9, 9), (99, 100))):
+    for axis, (lower, upper) in zip(bax.axs, ((-100, -99), (-3, 3), (99, 100))):
         ticks = [tick for tick in x_ticks if lower <= tick <= upper]
         axis.set_xticks(ticks)
         axis.set_xticklabels([str(tick) for tick in ticks], rotation=45)
@@ -176,44 +175,48 @@ def plot_performance_between_blocks(data):
 
 def plot_performance_per_grating(data):
     """Plot reaction time by grating."""
-    grating_column = "grating"
-    if grating_column not in data.columns:
-        print("Skipping grating plot: the 'grating' column was not found.")
+    contrast_column = "contrast"
+    if contrast_column not in data.columns:
+        print("Skipping grating plot: the 'contrast' column was not found.")
         return
 
     if "keySide.rt" not in data.columns:
         print("Skipping grating plot: the 'keySide.rt' column was not found.")
         return
 
-    valid = data[[grating_column, "keySide.rt"]].copy()
-    valid[grating_column] = pd.to_numeric(valid[grating_column], errors="coerce")
+    valid = data[[contrast_column, "keySide.rt"]].copy()
+    valid[contrast_column] = pd.to_numeric(valid[contrast_column], errors="coerce")
     valid["keySide.rt"] = pd.to_numeric(valid["keySide.rt"], errors="coerce")
-    valid = valid[(valid[grating_column].notna()) & (valid["keySide.rt"] > 0)]
-    grating_stats = valid.groupby(grating_column)["keySide.rt"].mean() * 1000
+    valid = valid[valid[contrast_column].notna() & (valid["keySide.rt"] > 0)]
+    grating_stats = valid.groupby(contrast_column)["keySide.rt"].mean() * 1000
     if len(grating_stats) < 2:
-        print("Skipping grating plot: at least two valid grating values are required.")
+        print("Skipping grating plot: at least two valid contrast values are required.")
         return
     
-    grating_percent = grating_stats.index.to_numpy() * 100
+    contrast_percent = grating_stats.index.to_numpy()
     fig = plt.figure(figsize=(6, 5))
-    bax = brokenaxes(xlims=((0, 8), (99, 100)), wspace=0.01, fig=fig)
-    bax.plot(grating_percent, grating_stats.values, marker="o", color="#7E1010")
+    x_ranges = ((-100, -99), (-8, 8), (99, 100))
+    bax = brokenaxes(xlims=x_ranges, wspace=0.01, fig=fig)
+    bax.plot(contrast_percent, grating_stats.values, marker="o", color="#107E10")
     bax.set_xlabel("Grating (%)")
     bax.set_ylabel("Reaction time (ms)")
-    bax.set_ylim(bottom=0, top=1000)
+    bax.set_ylim(bottom=390, top=1900)
     bax.set_title("Reaction time per grating")
     bax.grid(axis="y", alpha=0.25)
 
-    for axis, (lower, upper) in zip(bax.axs, ((0, 8), (99, 100))):
-        ticks = grating_percent[(grating_percent >= lower) & (grating_percent <= upper)]
+    for axis, (lower, upper) in zip(bax.axs, x_ranges):
+        ticks = contrast_percent[(contrast_percent >= lower) & (contrast_percent <= upper)]
         axis.set_xticks(ticks)
         axis.set_xticklabels([f"{value:g}%" for value in ticks])
 
 # Function for grouping sessions by the 2 numbers after "c"
 #def group_sessions(data):
+    
 
+# Function for the psychometrics for each testing station
 
-
+# Function for plotting percentage of right responses when comparing each contrast to one another
+# such as (100 - 16, 100 - 8, ..., 0.05 - 0.025)
 
 def main():
     start_time = time.perf_counter()
