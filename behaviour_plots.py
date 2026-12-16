@@ -94,6 +94,7 @@ def plot_psychometric_all_contrasts(data):
         axis.spines["top"].set_visible(False)
         axis.spines["right"].set_visible(False)
 
+
     main_color = "#0F138D"
     x_smooth = np.linspace(-100, 100, 400)
     stats = data.groupby("contrast")["choice_binary"].agg(["mean", "sem"]).reset_index()
