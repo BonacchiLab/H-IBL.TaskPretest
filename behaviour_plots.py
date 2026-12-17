@@ -3,7 +3,9 @@ and reaction time performance between blocks. These plots are useful for fitting
 seen in the original IBL task.'''
 
 
+import hashlib
 import os
+import re
 import textwrap
 import time
 import matplotlib.pyplot as plt
@@ -44,9 +46,11 @@ def get_csv_paths(default_data_dir):
     print(f"Found {len(csv_paths)} CSV file(s).")
     return target_path, csv_paths
 
+    # Remove trials where no response was given
 
-def _add_input_path(fig, input_path):
-    """Show the selected input path beneath a plot."""
+
+def _add_input_path(fig, input_path, plot_name):
+    """Label a plot with its input path and save or overwrite its image."""
     if not input_path:
         return
 
@@ -54,6 +58,19 @@ def _add_input_path(fig, input_path):
     line_count = path_label.count("\n") + 1
     fig.subplots_adjust(bottom=max(0.18, 0.03 + line_count * 0.025))
     fig.text(0.01, 0.01, path_label, ha="left", va="bottom", fontsize=7)
+
+    normalized_path = os.path.normcase(os.path.abspath(input_path))
+    path_hash = hashlib.sha256(normalized_path.encode("utf-8")).hexdigest()[:12]
+    input_name = os.path.basename(os.path.normpath(input_path)) or "root"
+    input_name = re.sub(r"[^A-Za-z0-9._-]+", "_", input_name).strip("._") or "input"
+    plots_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "plots")
+    os.makedirs(plots_dir, exist_ok=True)
+    output_path = os.path.join(
+        plots_dir, f"{input_name}_{plot_name}_{path_hash}.png"
+    )
+
+    fig.savefig(output_path, dpi=300, bbox_inches="tight")
+    print(f"Saved or updated plot: {output_path}")
 
 
 def load_data(csv_paths):
@@ -160,7 +177,7 @@ def plot_psychometric_all_contrasts(data, input_path=None):
         axis.set_xticklabels([str(tick) for tick in ticks], rotation=45)
     bax.legend(frameon=False, loc="upper left")
     bax.set_title("Psychometric function")
-    _add_input_path(fig, input_path)
+    _add_input_path(fig, input_path, "psychometric_all_contrasts")
 
 
 
@@ -185,11 +202,11 @@ def plot_performance_between_blocks(data, input_path=None):
     ax.plot(block_stats.index, block_stats.values, marker="o", color="#7E1010")
     ax.set_xlabel("Block")
     ax.set_ylabel("Reaction time (ms)")
-    ax.set_ylim(bottom=0, top=1000)
+    ax.set_ylim(bottom=300, top=1300)
     ax.set_title("Reaction time between blocks")
     ax.grid(axis="y", alpha=0.25)
     fig.tight_layout()
-    _add_input_path(fig, input_path)
+    _add_input_path(fig, input_path, "reaction_time_between_blocks")
 
 
 def plot_performance_per_grating(data, input_path=None):
@@ -227,7 +244,7 @@ def plot_performance_per_grating(data, input_path=None):
         ticks = contrast_percent[(contrast_percent >= lower) & (contrast_percent <= upper)]
         axis.set_xticks(ticks)
         axis.set_xticklabels([f"{value:g}%" for value in ticks])
-    _add_input_path(fig, input_path)
+    _add_input_path(fig, input_path, "reaction_time_per_grating")
 
 
 def plot_accuracy_by_previous_contrast(data, input_path=None):
@@ -267,12 +284,13 @@ def plot_accuracy_by_previous_contrast(data, input_path=None):
         sequence["choice_binary"] == 1,
         np.where(sequence["contrast"] < 0, sequence["choice_binary"] == 0, np.nan),
     )
-    valid = sequence[
-        sequence["previous_contrast"].notna()
-        & sequence["contrast"].notna()
-        & sequence["choice_binary"].notna()
-        & sequence["contrast"].ne(0)
-    ].copy()
+    # Remove trials where no response was given
+    valid = sequence[sequence["choice_binary"].notna()].copy()
+    valid = valid[
+        valid["previous_contrast"].notna()
+        & valid["contrast"].notna()
+        & valid["contrast"].ne(0)
+    ]
     if valid.empty:
         print("Skipping previous-contrast plot: no valid consecutive responses found.")
         return
@@ -343,7 +361,7 @@ def plot_accuracy_by_previous_contrast(data, input_path=None):
                 )
 
     fig.tight_layout()
-    _add_input_path(fig, input_path)
+    _add_input_path(fig, input_path, "accuracy_by_previous_contrast")
 
 
 def main():
