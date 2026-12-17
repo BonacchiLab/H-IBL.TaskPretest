@@ -1,6 +1,7 @@
 # Data folders
 data/
 screen_calibration/dataset_test/
+plots/
 
 # Last run generated files
 Task_PreTest_lastrun.py/
