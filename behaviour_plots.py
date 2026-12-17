@@ -4,6 +4,7 @@ seen in the original IBL task.'''
 
 
 import os
+import textwrap
 import time
 import matplotlib.pyplot as plt
 import numpy as np
@@ -17,7 +18,7 @@ def psychometric_function(x, bias, slope):
 
 
 def get_csv_paths(default_data_dir):
-    """Ask for a CSV file or folder and return the CSV paths to process."""
+    """Ask for a CSV file or folder and return its path and CSV files."""
     path_input = input(
         "Enter the path to a CSV file or folder "
         f"[default: {default_data_dir}]: "
@@ -41,7 +42,18 @@ def get_csv_paths(default_data_dir):
         raise FileNotFoundError(f"The file or folder was not found: {target_path}")
 
     print(f"Found {len(csv_paths)} CSV file(s).")
-    return csv_paths
+    return target_path, csv_paths
+
+
+def _add_input_path(fig, input_path):
+    """Show the selected input path beneath a plot."""
+    if not input_path:
+        return
+
+    path_label = textwrap.fill(f"Input path: {input_path}", width=110)
+    line_count = path_label.count("\n") + 1
+    fig.subplots_adjust(bottom=max(0.18, 0.03 + line_count * 0.025))
+    fig.text(0.01, 0.01, path_label, ha="left", va="bottom", fontsize=7)
 
 
 def load_data(csv_paths):
@@ -49,7 +61,9 @@ def load_data(csv_paths):
     dataframes = []
     for csv_path in csv_paths:
         try:
-            dataframes.append(pd.read_csv(csv_path, sep=None, engine="python"))
+            dataframe = pd.read_csv(csv_path, sep=None, engine="python")
+            dataframe["_source_file"] = csv_path
+            dataframes.append(dataframe)
         except Exception as error:
             print(f"Error reading file {csv_path}: {error}")
 
@@ -79,10 +93,10 @@ def prepare_data(data):
         if str(value).strip().lower() == "l"
         else (0 if str(value).strip().lower() == "s" else np.nan)
     )
-    return data.dropna(subset=["choice_binary"])
+    return data
 
 # Main function to find the contrasts that better fit the psychometric. 
-def plot_psychometric_all_contrasts(data):
+def plot_psychometric_all_contrasts(data, input_path=None):
     """Plot rightward-choice rate and the fitted psychometric curve."""
     fig = plt.figure(figsize=(6, 5))
     bax = brokenaxes(
@@ -146,12 +160,13 @@ def plot_psychometric_all_contrasts(data):
         axis.set_xticklabels([str(tick) for tick in ticks], rotation=45)
     bax.legend(frameon=False, loc="upper left")
     bax.set_title("Psychometric function")
+    _add_input_path(fig, input_path)
 
 
 
 
 """ OTHER PLOTS"""
-def plot_performance_between_blocks(data):
+def plot_performance_between_blocks(data, input_path=None):
     """Plot reaction time by block."""
     block_column = "Pretest1Block.thisN"
     if block_column not in data.columns or data[block_column].nunique() < 2:
@@ -174,8 +189,10 @@ def plot_performance_between_blocks(data):
     ax.set_title("Reaction time between blocks")
     ax.grid(axis="y", alpha=0.25)
     fig.tight_layout()
+    _add_input_path(fig, input_path)
 
-def plot_performance_per_grating(data):
+
+def plot_performance_per_grating(data, input_path=None):
     """Plot reaction time by grating."""
     contrast_column = "contrast"
     if contrast_column not in data.columns:
@@ -197,7 +214,7 @@ def plot_performance_per_grating(data):
     
     contrast_percent = grating_stats.index.to_numpy()
     fig = plt.figure(figsize=(6, 5))
-    x_ranges = ((-100, -99), (-8, 8), (99, 100))
+    x_ranges = ((-100, -99), (-9, 9), (99, 100))
     bax = brokenaxes(xlims=x_ranges, wspace=0.01, fig=fig)
     bax.plot(contrast_percent, grating_stats.values, marker="o", color="#107E10")
     bax.set_xlabel("Grating (%)")
@@ -210,25 +227,135 @@ def plot_performance_per_grating(data):
         ticks = contrast_percent[(contrast_percent >= lower) & (contrast_percent <= upper)]
         axis.set_xticks(ticks)
         axis.set_xticklabels([f"{value:g}%" for value in ticks])
+    _add_input_path(fig, input_path)
 
-# Function for grouping sessions by the 2 numbers after "c"
-#def group_sessions(data):
-    
 
-# Function for the psychometrics for each testing station
+def plot_accuracy_by_previous_contrast(data, input_path=None):
+    """Plot current-trial accuracy by current and preceding contrast intensity."""
+    required_columns = {"contrast", "choice_binary"}
+    if not required_columns.issubset(data.columns):
+        print("Skipping previous-contrast plot: contrast or response data is missing.")
+        return
 
-# Function for plotting percentage of right responses when comparing each contrast to one another
-# such as (100 - 16, 100 - 8, ..., 0.05 - 0.025)
+    sequence = data.copy()
+    sequence["_input_order"] = np.arange(len(sequence))
+    sequence["contrast"] = pd.to_numeric(sequence["contrast"], errors="coerce")
+    sequence["choice_binary"] = pd.to_numeric(
+        sequence["choice_binary"], errors="coerce"
+    )
+
+    group_columns = [
+        column
+        for column in ("_source_file", "Pretest1Block.thisN")
+        if column in sequence.columns
+    ]
+    trial_column = "pretest1trialsTraining.thisN"
+    sort_columns = group_columns + (
+        [trial_column] if trial_column in sequence.columns else ["_input_order"]
+    )
+    sequence = sequence.sort_values(sort_columns, kind="stable")
+
+    if group_columns:
+        sequence["previous_contrast"] = sequence.groupby(
+            group_columns, sort=False
+        )["contrast"].shift()
+    else:
+        sequence["previous_contrast"] = sequence["contrast"].shift()
+
+    sequence["correct"] = np.where(
+        sequence["contrast"] > 0,
+        sequence["choice_binary"] == 1,
+        np.where(sequence["contrast"] < 0, sequence["choice_binary"] == 0, np.nan),
+    )
+    valid = sequence[
+        sequence["previous_contrast"].notna()
+        & sequence["contrast"].notna()
+        & sequence["choice_binary"].notna()
+        & sequence["contrast"].ne(0)
+    ].copy()
+    if valid.empty:
+        print("Skipping previous-contrast plot: no valid consecutive responses found.")
+        return
+
+    valid["previous_intensity"] = valid["previous_contrast"].abs()
+    valid["current_intensity"] = valid["contrast"].abs()
+    previous_levels = np.sort(valid["previous_intensity"].unique())
+    current_levels = np.sort(valid["current_intensity"].unique())
+    if len(previous_levels) < 2:
+        print(
+            "Skipping previous-contrast plot: at least two previous "
+            "contrast levels are required."
+        )
+        return
+
+    accuracy = (
+        valid.pivot_table(
+            index="previous_intensity",
+            columns="current_intensity",
+            values="correct",
+            aggfunc="mean",
+        )
+        .reindex(index=previous_levels, columns=current_levels)
+        * 100
+    )
+    counts = valid.pivot_table(
+        index="previous_intensity",
+        columns="current_intensity",
+        values="correct",
+        aggfunc="count",
+    ).reindex(index=previous_levels, columns=current_levels)
+
+    fig, ax = plt.subplots(
+        figsize=(max(7, len(current_levels) * 0.6), max(5, len(previous_levels) * 0.5))
+    )
+    image = ax.imshow(
+        np.ma.masked_invalid(accuracy.to_numpy()),
+        aspect="auto",
+        origin="lower",
+        cmap="viridis",
+        vmin=0,
+        vmax=100,
+    )
+    colorbar = fig.colorbar(image, ax=ax)
+    colorbar.set_label("Correct responses (%)")
+
+    ax.set_xticks(np.arange(len(current_levels)))
+    ax.set_xticklabels([f"{value:g}" for value in current_levels], rotation=45)
+    ax.set_yticks(np.arange(len(previous_levels)))
+    ax.set_yticklabels([f"{value:g}" for value in previous_levels])
+    ax.set_xlabel("Current contrast magnitude (%) - higher is easier")
+    ax.set_ylabel("Previous contrast magnitude (%) - higher is easier")
+    ax.set_title("Current-trial accuracy by previous contrast")
+
+    for row, previous_level in enumerate(previous_levels):
+        for column, current_level in enumerate(current_levels):
+            percentage = accuracy.loc[previous_level, current_level]
+            count = counts.loc[previous_level, current_level]
+            if pd.notna(percentage):
+                ax.text(
+                    column,
+                    row,
+                    f"{percentage:.0f}%\n(n={int(count)})",
+                    ha="center",
+                    va="center",
+                    color="white" if percentage < 50 else "black",
+                    fontsize=8,
+                )
+
+    fig.tight_layout()
+    _add_input_path(fig, input_path)
+
 
 def main():
     start_time = time.perf_counter()
     data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
-    csv_paths = get_csv_paths(data_dir)
+    input_path, csv_paths = get_csv_paths(data_dir)
     data = prepare_data(load_data(csv_paths))
 
-    plot_psychometric_all_contrasts(data)
-    plot_performance_between_blocks(data)
-    plot_performance_per_grating(data)
+    plot_psychometric_all_contrasts(data, input_path)
+    plot_performance_between_blocks(data, input_path)
+    plot_performance_per_grating(data, input_path)
+    plot_accuracy_by_previous_contrast(data, input_path)
     plt.show()
 
     end_time = time.perf_counter()
